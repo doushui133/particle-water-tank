@@ -1,0 +1,12 @@
+# build output (node tools/build.js)
+dist/
+
+# local editor / assistant settings
+.claude/
+.vscode/
+.idea/
+
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

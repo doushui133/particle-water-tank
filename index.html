@@ -1,0 +1,150 @@
+<!-- DEV-ONLY:START --><!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- DEV-ONLY:END -->
+<title>粒子水槽</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="src/style.css" data-inline>
+<!-- DEV-ONLY:START --></head>
+<body><!-- DEV-ONLY:END -->
+
+<canvas id="scene" aria-label="三维水槽场景：拖动可以搅水、倒水或旋转视角"></canvas>
+
+<div id="ui">
+  <header class="plate">
+    <div class="panel">
+      <div class="brand">
+        <h1>粒子水槽</h1>
+        <p>3D FLIP 粒子流体 · 实时交互</p>
+      </div>
+      <dl class="stats" aria-live="off">
+        <div><dt>帧率</dt><dd id="statFps">–</dd></div>
+        <div><dt>粒子</dt><dd id="statCount">–</dd></div>
+        <div><dt>物理</dt><dd id="statSim">–</dd></div>
+      </dl>
+    </div>
+    <button class="menu-btn" id="menuBtn" type="button" aria-controls="panel" aria-expanded="false">设置</button>
+  </header>
+
+  <aside class="rail panel" id="panel" aria-label="设置">
+    <div class="sheet-head">
+      <strong>设置</strong>
+      <button class="btn" id="closeSheet" type="button">完成</button>
+    </div>
+
+    <section>
+      <h2>场景</h2>
+      <div class="chips" id="scenes">
+        <button type="button" id="scene-dam" data-scene="dam" aria-pressed="true">溃坝</button>
+        <button type="button" id="scene-twin" data-scene="twin" aria-pressed="false">双向溃坝</button>
+        <button type="button" id="scene-pool" data-scene="pool" aria-pressed="false">静水浮球</button>
+        <button type="button" id="scene-drop" data-scene="drop" aria-pressed="false">水球坠落</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>倾斜 <span class="val" id="tiltVal">0°</span></h2>
+      <div class="tilt">
+        <div class="pad" id="tiltPad" role="slider" tabindex="0" aria-label="水槽倾斜：把圆点拖向想压低的一侧" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" aria-valuetext="水平"><span class="knob" id="tiltKnob"></span></div>
+        <div class="col">
+          <button class="btn primary" id="shakeBtn" type="button">摇一摇</button>
+          <button class="btn" id="levelBtn" type="button">放平</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>显示</h2>
+      <div class="seg" id="modes" role="group" aria-label="显示方式">
+        <button type="button" id="mode-water" data-mode="water" aria-pressed="true">水体</button>
+        <button type="button" id="mode-particles" data-mode="particles" aria-pressed="false">粒子</button>
+        <button type="button" id="mode-speed" data-mode="speed" aria-pressed="false">流速</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>水的性质</h2>
+      <label class="slider" for="flipRange"><span>流动性</span><input type="range" id="flipRange" min="0.5" max="0.98" step="0.01" value="0.92"><output id="flipOut" for="flipRange">0.92</output></label>
+      <div class="scale" aria-hidden="true"><span>黏稠</span><span>灵动</span></div>
+      <label class="slider" for="gravRange"><span>重　力</span><input type="range" id="gravRange" min="1" max="20" step="0.1" value="9.8"><output id="gravOut" for="gravRange">9.8</output></label>
+    </section>
+
+    <section>
+      <h2>画质 <span class="val" id="scaleVal"></span></h2>
+      <div class="seg" id="qualities" role="group" aria-label="粒子精度">
+        <button type="button" id="q-low" data-q="low" aria-pressed="false">低</button>
+        <button type="button" id="q-mid" data-q="mid" aria-pressed="true">中</button>
+        <button type="button" id="q-high" data-q="high" aria-pressed="false">高</button>
+      </div>
+      <p class="note" id="qNote">粒子越多水越细腻，也越吃 CPU。</p>
+    </section>
+
+    <section class="row2">
+      <button class="btn" id="pauseBtn" type="button">暂停</button>
+      <button class="btn" id="resetBtn" type="button">重置场景</button>
+    </section>
+
+    <p class="keys">
+      <kbd>1</kbd>–<kbd>6</kbd> 切换工具 · <kbd>空格</kbd> 暂停 · <kbd>R</kbd> 重置<br>
+      <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 倾斜 · <kbd>S</kbd> 摇一摇 · <kbd>V</kbd> 切换显示<br>
+      右键拖动或在水槽外拖动：旋转视角 · 滚轮：缩放
+    </p>
+  </aside>
+
+  <div class="dockwrap">
+    <p class="hint panel" id="hint">在水里按住拖动，用探针球搅起水流</p>
+    <div class="opts panel" id="dyeOpts" hidden role="group" aria-label="颜料颜色"></div>
+    <div class="opts panel" id="ballOpts" hidden role="group" aria-label="球的种类">
+      <button type="button" class="btn" id="ball-float" data-ball="float" aria-pressed="true">浮球</button>
+      <button type="button" class="btn" id="ball-heavy" data-ball="heavy" aria-pressed="false">铁球</button>
+      <button type="button" class="btn" id="ball-clear">清空</button>
+    </div>
+    <nav class="dock panel" id="dock" aria-label="工具">
+      <button type="button" id="tool-stir" data-tool="stir" aria-pressed="true" title="搅动 (1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 12a1 1 0 0 1 2 0a3 3 0 0 1-6 0a5 5 0 0 1 10 0a7 7 0 0 1-14 0"/></svg>
+        <span>搅动</span><kbd>1</kbd>
+      </button>
+      <button type="button" id="tool-pour" data-tool="pour" aria-pressed="false" title="倒水 (2)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9a4 4 0 0 1 4 4v1.5"/><path d="M4 9.5h8a1.5 1.5 0 0 1 1.5 1.5v.5"/><path d="M17 14.5c-1.4 1.8-2.2 3-2.2 4a2.2 2.2 0 0 0 4.4 0c0-1-.8-2.2-2.2-4z"/></svg>
+        <span>倒水</span><kbd>2</kbd>
+      </button>
+      <button type="button" id="tool-dye" data-tool="dye" aria-pressed="false" title="染色 (3)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c-3.2 4.2-5.6 7.2-5.6 10.2a5.6 5.6 0 0 0 11.2 0c0-3-2.4-6-5.6-10.2z"/><path d="M9 14.3a3.2 3.2 0 0 0 3 3.2"/><path d="M19 4.5v3M17.5 6h3"/></svg>
+        <span>染色</span><kbd>3</kbd>
+      </button>
+      <button type="button" id="tool-drain" data-tool="drain" aria-pressed="false" title="抽水 (4)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V4M12 4 8.2 7.8M12 4l3.8 3.8"/><path d="M3 18.5c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/></svg>
+        <span>抽水</span><kbd>4</kbd>
+      </button>
+      <button type="button" id="tool-ball" data-tool="ball" aria-pressed="false" title="放球 (5)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M4.9 9.6c4.5 1.7 9.7 1.7 14.2 0M4.9 14.4c4.5 1.7 9.7 1.7 14.2 0"/></svg>
+        <span>放球</span><kbd>5</kbd>
+      </button>
+      <button type="button" id="tool-rock" data-tool="rock" aria-pressed="false" title="晃动 (6)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.3 8.6 17.2 6.2l1.6 7.3L7.9 15.9z"/><path d="M3 13.5a9.5 9.5 0 0 0 3.6 5.8M21 10.5a9.5 9.5 0 0 0-3.6-5.8"/><path d="M6.6 19.3 7 16.6M17.4 4.7 17 7.4"/></svg>
+        <span>晃动</span><kbd>6</kbd>
+      </button>
+    </nav>
+  </div>
+</div>
+
+<div class="toast panel" id="toast" role="status" aria-live="polite"></div>
+
+<div class="fatal" id="fatal" hidden>
+  <div class="panel" role="alert">
+    <h2 id="fatalTitle">无法启动水槽</h2>
+    <p id="fatalMsg"></p>
+    <button class="btn primary" id="fatalReload" type="button" hidden>重新加载</button>
+  </div>
+</div>
+
+<script src="src/math.js" data-inline></script>
+<script src="src/sim.js" data-inline></script>
+<script src="src/render.js" data-inline></script>
+<script src="src/app.js" data-inline></script>
+<!-- DEV-ONLY:START --></body>
+</html><!-- DEV-ONLY:END -->
